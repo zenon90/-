@@ -3,6 +3,7 @@ name: Build APK from Phone
 on:
   push:
     branches: [ main ]
+  workflow_dispatch:
 
 jobs:
   build:
@@ -22,11 +23,30 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Install Capacitor & Generate Android Project
+      - name: Install Capacitor & Assets Tool
         run: |
           npm install
-          npx cap init "𓄂Zenon𓆃" "com.zenon90.android" --web-dir="www"
+          npm install -D @capacitor/assets
+
+      - name: Generate Android Project & Set Name
+        run: |
+          rm -rf android capacitor.config.*
+          npx cap init "Zenon" "com.zenon.app" --web-dir="www"
           npx cap add android
+          node -e '
+            const fs = require("fs");
+            const file = "android/app/src/main/res/values/strings.xml";
+            let xml = fs.readFileSync(file, "utf8");
+            xml = xml.replace(/<string name="app_name">.*?<\/string>/, "<string name=\"app_name\">𓄂Zenon𓆃</string>");
+            xml = xml.replace(/<string name="title_activity_main">.*?<\/string>/, "<string name=\"title_activity_main\">𓄂Zenon𓆃</string>");
+            fs.writeFileSync(file, xml, "utf8");
+          '
+
+      - name: Generate App Icons
+        run: |
+          if [ -f "assets/icon.png" ]; then
+            npx capacitor-assets generate --android
+          fi
           npx cap sync
 
       - name: Build Debug APK
@@ -38,5 +58,5 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: 𓄂Zenon𓆃
+          name: Zenon-Android-App
           path: android/app/build/outputs/apk/debug/app-debug.apk
