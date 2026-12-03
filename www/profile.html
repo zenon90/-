@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>الملف الشخصي - 𓄂Zenon𓆃</title>
+  <link rel="icon" href="favicon.jpg">
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+  <script src="app.js"></script>
+</head>
+<body>
+  <main class="container">
+    <div class="card" style="text-align:center;max-width:520px;margin:0 auto;">
+      <h2 style="margin-top:0;color:#e0aaff;" data-i18n="profile">الملف الشخصي</h2>
+      
+      <div style="position:relative;display:inline-block;margin:10px auto;">
+        <img id="profAvatar" src="hero.jpg" alt="Avatar" style="width:112px;height:112px;border-radius:50%;object-fit:cover;border:2.5px solid #9d4edd;box-shadow:0 0 18px rgba(157,78,221,0.7);cursor:pointer;" title="اضغط لتغيير الصورة">
+        <input type="file" id="avatarInput" accept="image/*" style="display:none;">
+        <div style="font-size:12px;color:var(--text-muted);margin-top:6px;">اضغط على الصورة لتغييرها من المعرض</div>
+      </div>
+
+      <div id="roleBadge" style="margin:8px 0;font-size:13px;color:#c77dff;font-weight:bold;"></div>
+
+      <div style="text-align:start;margin-top:14px;">
+        <label style="font-size:13px;color:var(--text-muted);">الاسم (حتى 35 حرفاً بدون إيموجي)</label>
+        <input type="text" id="profName" maxlength="35" placeholder="الاسم">
+
+        <label style="font-size:13px;color:var(--text-muted);">اسم المستخدم (إنجليزي و _ فقط حتى 15 حرفاً)</label>
+        <input type="text" id="profUsername" maxlength="15" placeholder="username">
+
+        <label style="font-size:13px;color:var(--text-muted);">الوصف (حتى 75 حرفاً)</label>
+        <textarea id="profBio" maxlength="75" rows="2" placeholder="نبذة قصيرة عنك..."></textarea>
+
+        <div id="devBadgeBox" style="display:none;">
+          <label style="font-size:13px;color:var(--text-muted);">وسم المطور في قناة التحديثات</label>
+          <input type="text" id="profTag" maxlength="25" placeholder="مثال: المطور الرئيسي">
+        </div>
+      </div>
+
+      <div id="ownerActions" style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;">
+        <button id="saveProfBtn" style="flex:1;">💾 حفظ التغييرات</button>
+        <button id="logoutBtn" class="btn-danger" style="flex:1;">🚪 تسجيل الخروج</button>
+      </div>
+
+      <div id="adminControlBox" style="display:none;margin-top:18px;padding-top:16px;border-top:1px solid rgba(157,78,221,0.4);">
+        <h4 style="margin:0 0 12px;color:#e0aaff;">أدوات تحكم المطور في الحساب</h4>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <button id="banUserBtn" class="btn-secondary">🚫 حظر / إلغاء الحظر</button>
+          <button id="modUserBtn" class="btn-secondary">⭐ ترقية مشرف / عزل</button>
+          <button id="msgUserBtn">💬 مراسلة المستخدم</button>
+          <button id="delUserBtn" class="btn-danger">🗑️ حذف الحساب</button>
+        </div>
+      </div>
+
+      <div id="statusMsg" style="margin-top:12px;font-size:13px;color:#e0aaff;"></div>
+    </div>
+  </main>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", async () => {
+      const currentUser = getCurrentUser();
+      const params = new URLSearchParams(location.search);
+      const targetId = params.get("id");
+
+      if (!currentUser && !targetId) {
+        location.href = "auth.html";
+        return;
+      }
+
+      const isSelf = !targetId || (currentUser && currentUser.id === targetId);
+      const devMode = isDeveloper(currentUser);
+      let viewedUser = isSelf ? { ...currentUser } : null;
+
+      function fillUI(u) {
+        if (!u) return;
+        document.getElementById("profAvatar").src = u.avatar || "hero.jpg";
+        document.getElementById("profName").value = u.name || "";
+        document.getElementById("profUsername").value = u.username || "";
+        document.getElementById("profBio").value = u.bio || "";
+        if (u.tag) document.getElementById("profTag").value = u.tag;
+
+        let badgeText = "";
+        if (u.banned) badgeText += "🚫 محظور ";
+        if (u.role === "moderator") badgeText += "⭐ مشرف ";
+        if (isDeveloper(u)) badgeText = "🛡️ المطور الأساسي";
+        document.getElementById("roleBadge").textContent = badgeText;
+      }
+
+      // عرض فوري بدون انتظار أو تعليق
+      if (viewedUser) {
+        fillUI(viewedUser);
+      }
+
+      if (isSelf) {
+        if (devMode) document.getElementById("devBadgeBox").style.display = "block";
+      } else {
+        document.getElementById("ownerActions").style.display = "none";
+        document.getElementById("profName").disabled = true;
+        document.getElementById("profUsername").disabled = true;
+        document.getElementById("profBio").disabled = true;
+        if (devMode) {
+          document.getElementById("adminControlBox").style.display = "block";
+        }
+      }
+
+      // تحديث البيانات في الخلفية من Firebase
+      const lookupId = targetId || (currentUser && currentUser.id);
+      if (lookupId) {
+        const remote = await fbGet(`users/${lookupId}`);
+        if (remote) {
+          viewedUser = { ...viewedUser, ...remote, id: lookupId };
+          fillUI(viewedUser);
+          if (isSelf) {
+            setCurrentUser(viewedUser);
+            const topAv = document.querySelector(".topbar-avatar");
+            if (topAv && viewedUser.avatar) topAv.src = viewedUser.avatar;
+          }
+        }
+      }
+
+      // تغيير الصورة وضغطها تلقائياً
+      const avatarImg = document.getElementById("profAvatar");
+      const avatarInput = document.getElementById("avatarInput");
+      if (isSelf) {
+        avatarImg.onclick = () => avatarInput.click();
+        avatarInput.onchange = (e) => {
+          const file = e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            const img = new Image();
+            img.onload = async () => {
+              const canvas = document.createElement("canvas");
+              const size = 240;
+              canvas.width = size;
+              canvas.height = size;
+              const ctx = canvas.getContext("2d");
+              const minSide = Math.min(img.width, img.height);
+              const sx = (img.width - minSide) / 2;
+              const sy = (img.height - minSide) / 2;
+              ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+              const compressed = canvas.toDataURL("image/jpeg", 0.78);
+              avatarImg.src = compressed;
+              viewedUser.avatar = compressed;
+              setCurrentUser(viewedUser);
+              const topAv = document.querySelector(".topbar-avatar");
+              if (topAv) topAv.src = compressed;
+              await fbUpdate(`users/${viewedUser.id}`, { avatar: compressed });
+              document.getElementById("statusMsg").textContent = "✅ تم تحديث الصورة بنجاح";
+            };
+            img.src = ev.target.result;
+          };
+          reader.readAsDataURL(file);
+        };
+      }
+
+      // حفظ التعديلات
+      document.getElementById("saveProfBtn").onclick = async () => {
+        const rawName = document.getElementById("profName").value.replace(/[\p{Emoji_Presentation}\p{Extended_Pictographic}]/gu, "").trim().slice(0, 35);
+        const rawUser = document.getElementById("profUsername").value.replace(/[^a-zA-Z0-9_]/g, "").slice(0, 15);
+        const rawBio = document.getElementById("profBio").value.trim().slice(0, 75);
+        const rawTag = document.getElementById("profTag").value.trim().slice(0, 25);
+
+        document.getElementById("profName").value = rawName;
+        document.getElementById("profUsername").value = rawUser;
+
+        const updates = {
+          name: rawName || viewedUser.name || "عضو زينون",
+          username: rawUser || viewedUser.username || "",
+          bio: rawBio
+        };
+        if (devMode) updates.tag = rawTag;
+
+        viewedUser = { ...viewedUser, ...updates };
+        setCurrentUser(viewedUser);
+        await fbUpdate(`users/${viewedUser.id}`, updates);
+        document.getElementById("statusMsg").textContent = "✅ تم حفظ البيانات بنجاح";
+      };
+
+      // تسجيل الخروج الفوري
+      document.getElementById("logoutBtn").onclick = () => {
+        setCurrentUser(null);
+        if (typeof firebase !== "undefined" && firebase.auth) {
+          firebase.auth().signOut().catch(() => {});
+        }
+        location.href = "auth.html";
+      };
+
+      // أزرار تحكم المطور الأربعة
+      if (!isSelf && devMode && viewedUser) {
+        document.getElementById("banUserBtn").onclick = async () => {
+          const nextBan = !viewedUser.banned;
+          viewedUser.banned = nextBan;
+          await fbUpdate(`users/${viewedUser.id}`, { banned: nextBan });
+          fillUI(viewedUser);
+          document.getElementById("statusMsg").textContent = nextBan ? "🚫 تم حظر المستخدم" : "✅ تم إلغاء الحظر";
+        };
+        document.getElementById("modUserBtn").onclick = async () => {
+          const nextRole = viewedUser.role === "moderator" ? "user" : "moderator";
+          viewedUser.role = nextRole;
+          await fbUpdate(`users/${viewedUser.id}`, { role: nextRole });
+          fillUI(viewedUser);
+          document.getElementById("statusMsg").textContent = nextRole === "moderator" ? "⭐ تمت الترقية إلى مشرف" : "تمت الإزالة من الإشراف";
+        };
+        document.getElementById("msgUserBtn").onclick = () => {
+          location.href = `chat.html?uid=${encodeURIComponent(viewedUser.id)}`;
+        };
+        document.getElementById("delUserBtn").onclick = async () => {
+          if (!confirm("هل أنت متأكد من حذف هذا الحساب نهائياً؟")) return;
+          await fbDelete(`users/${viewedUser.id}`);
+          alert("تم حذف الحساب.");
+          location.href = "admin.html";
+        };
+      }
+    });
+  </script>
+</body>
+</html>

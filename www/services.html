@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>الخدمات | 𓄂Zenon𓆃</title>
+  <link rel="icon" type="image/jpeg" href="favicon.jpg" />
+  <link rel="manifest" href="manifest.json" />
+  <script src="app.js"></script>
+  <style>
+    .services-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .service-card {
+      background: var(--card-bg);
+      border: 1.5px solid var(--neon-border);
+      border-radius: 18px;
+      padding: 20px;
+      box-shadow: 0 0 18px var(--neon-glow);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      text-align: center;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .service-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 0 26px var(--neon-glow-strong);
+    }
+    .service-icon {
+      font-size: 40px;
+      margin-bottom: 10px;
+    }
+    .service-title {
+      font-size: 19px;
+      font-weight: bold;
+      color: var(--text-primary);
+      margin-bottom: 8px;
+    }
+    .service-desc {
+      font-size: 14px;
+      color: var(--text-secondary);
+      line-height: 1.6;
+      margin-bottom: 16px;
+    }
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(8, 4, 18, 0.85);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      padding: 16px;
+    }
+    .modal-overlay.active {
+      display: flex;
+    }
+    .modal-box {
+      width: 100%;
+      max-width: 440px;
+      background: var(--card-bg);
+      border: 1.5px solid var(--neon-border);
+      border-radius: 20px;
+      padding: 22px;
+      box-shadow: 0 0 30px var(--neon-glow-strong);
+    }
+    .order-item {
+      background: rgba(168, 85, 247, 0.08);
+      border: 1px solid var(--neon-border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .order-meta {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+    .order-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div id="zenon-topbar"></div>
+  <div id="zenon-sidebar"></div>
+
+  <main class="zenon-container">
+    <div class="zenon-page-header">
+      <h1 class="zenon-title">الخدمات</h1>
+      <p class="zenon-subtitle">اختر الخدمة المناسبة وأرسل تفاصيل مشروعك مباشرة</p>
+    </div>
+
+    <section class="services-grid">
+      <div class="service-card">
+        <div>
+          <div class="service-icon">📱</div>
+          <div class="service-title">تطبيقات هاتف</div>
+          <div class="service-desc">تصميم وبرمجة تطبيقات أندرويد (APK) متكاملة بواجهات عصرية وأداء سريع وربط سحابي متكامل.</div>
+        </div>
+        <button class="zenon-btn" onclick="openOrderModal('تطبيقات هاتف')">اطلب الآن</button>
+      </div>
+
+      <div class="service-card">
+        <div>
+          <div class="service-icon">🌐</div>
+          <div class="service-title">مواقع إلكترونية</div>
+          <div class="service-desc">تطوير مواقع ويب متجاوبة ولوحات تحكم ومتاجر ومنصات تفاعلية بتصاميم نيون حديثة.</div>
+        </div>
+        <button class="zenon-btn" onclick="openOrderModal('مواقع إلكترونية')">اطلب الآن</button>
+      </div>
+
+      <div class="service-card">
+        <div>
+          <div class="service-icon">🤖</div>
+          <div class="service-title">بوتات واتساب وتليجرام وديسكورد</div>
+          <div class="service-desc">برمجة بوتات ذكية لإدارة المجموعات والرد التلقائي والخدمات المتقدمة على واتساب وتليجرام وديسكورد.</div>
+        </div>
+        <button class="zenon-btn" onclick="openOrderModal('بوتات واتساب وتليجرام وديسكورد')">اطلب الآن</button>
+      </div>
+    </section>
+
+    <section id="devOrdersSection" class="zenon-card" style="display:none;">
+      <h2 style="font-size:18px; margin:0 0 14px; color:var(--neon-accent);">📥 صندوق الطلبات الواردة (للمطور فقط)</h2>
+      <div id="ordersList">جاري تحميل الطلبات...</div>
+    </section>
+  </main>
+
+  <div id="orderModal" class="modal-overlay" onclick="if(event.target===this) closeOrderModal()">
+    <div class="modal-box">
+      <h3 id="modalServiceTitle" style="margin:0 0 14px; color:var(--neon-accent); font-size:18px;">طلب خدمة</h3>
+      <div style="margin-bottom:12px;">
+        <label style="display:block; font-size:13px; margin-bottom:6px;">الاسم</label>
+        <input type="text" id="orderClientName" class="zenon-input" placeholder="اكتب اسمك هنا..." maxlength="50" />
+      </div>
+      <div style="margin-bottom:14px;">
+        <label style="display:block; font-size:13px; margin-bottom:6px;">الوصف بالتفصيل</label>
+        <textarea id="orderDetails" class="zenon-input" rows="4" placeholder="اشرح فكرة المشروع أو الخدمة المطلوبة بالتفصيل..."></textarea>
+      </div>
+      <div style="display:flex; gap:10px;">
+        <button id="submitOrderBtn" class="zenon-btn" style="flex:1;" onclick="submitServiceOrder()">إرسال</button>
+        <button class="zenon-btn zenon-btn-outline" style="flex:1;" onclick="closeOrderModal()">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="zenon-footer"></div>
+
+  <script>
+    let selectedServiceType = '';
+
+    function openOrderModal(serviceName) {
+      selectedServiceType = serviceName;
+      document.getElementById('modalServiceTitle').textContent = 'طلب خدمة: ' + serviceName;
+      const user = typeof getCurrentUser === 'function' ? getCurrentUser() : null;
+      const nameInput = document.getElementById('orderClientName');
+      if (user && user.name && !nameInput.value) {
+        nameInput.value = user.name;
+      }
+      document.getElementById('orderModal').classList.add('active');
+    }
+
+    function closeOrderModal() {
+      document.getElementById('orderModal').classList.remove('active');
+    }
+
+    async function submitServiceOrder() {
+      const name = document.getElementById('orderClientName').value.trim();
+      const details = document.getElementById('orderDetails').value.trim();
+      if (!name || !details) {
+        alert('يرجى كتابة الاسم والوصف بالتفصيل قبل الإرسال.');
+        return;
+      }
+
+      const btn = document.getElementById('submitOrderBtn');
+      btn.disabled = true;
+      btn.textContent = 'جاري الإرسال...';
+
+      try {
+        const user = typeof getCurrentUser === 'function' ? getCurrentUser() : null;
+        let senderId = user && user.id ? user.id : localStorage.getItem('zenon_guest_chat_id');
+        if (!senderId) {
+          senderId = 'guest_' + Date.now();
+          localStorage.setItem('zenon_guest_chat_id', senderId);
+        }
+
+        const orderObj = {
+          service: selectedServiceType,
+          clientName: name,
+          details: details,
+          senderId: senderId,
+          senderUsername: user && user.username ? user.username : 'زائر',
+          createdAt: Date.now()
+        };
+
+        await fbPush('service_orders', orderObj);
+
+        const chatMsg = `📋 طلب خدمة جديد (${selectedServiceType})\n👤 الاسم: ${name}\n📝 التفاصيل: ${details}`;
+        await fbPush(`chats/${senderId}/messages`, {
+          senderId: senderId,
+          senderName: name,
+          text: chatMsg,
+          timestamp: Date.now(),
+          isDev: false
+        });
+        await fbUpdate(`chats/${senderId}/meta`, {
+          userId: senderId,
+          userName: name,
+          lastMessage: chatMsg,
+          updatedAt: Date.now()
+        });
+
+        document.getElementById('orderDetails').value = '';
+        closeOrderModal();
+        alert('تم إرسال طلبك بنجاح! سيتم توجيهك الآن إلى المحادثة المباشرة مع المطور.');
+        window.location.href = 'chat.html';
+      } catch (err) {
+        alert('حدث خطأ أثناء إرسال الطلب، حاول مرة أخرى.');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'إرسال';
+      }
+    }
+
+    async function loadDevOrders() {
+      const user = typeof getCurrentUser === 'function' ? getCurrentUser() : null;
+      if (!user || !isDeveloper(user)) return;
+
+      document.getElementById('devOrdersSection').style.display = 'block';
+      const box = document.getElementById('ordersList');
+      const data = await fbGet('service_orders');
+      if (!data) {
+        box.innerHTML = '<p style="color:var(--text-secondary); font-size:14px;">لا توجد طلبات واردة حالياً.</p>';
+        return;
+      }
+
+      const entries = Object.entries(data).sort((a, b) => (b[1].createdAt || 0) - (a[1].createdAt || 0));
+      box.innerHTML = entries.map(([key, item]) => {
+        const dateStr = item.createdAt ? new Date(item.createdAt).toLocaleString('ar-EG') : '';
+        return `
+          <div class="order-item">
+            <div class="order-meta">📌 <strong>${escapeHtml(item.service || '')}</strong> • 🕒 ${dateStr}</div>
+            <div style="font-weight:bold; margin-bottom:4px;">👤 ${escapeHtml(item.clientName || '')} (${escapeHtml(item.senderUsername || '')})</div>
+            <div style="font-size:14px; white-space:pre-wrap; color:var(--text-primary);">${escapeHtml(item.details || '')}</div>
+            <div class="order-actions">
+              <a href="chat.html?uid=${encodeURIComponent(item.senderId || '')}" class="zenon-btn" style="padding:6px 14px; font-size:13px; text-decoration:none;">💬 مراسلة صاحب الطلب</a>
+              <button class="zenon-btn zenon-btn-danger" style="padding:6px 14px; font-size:13px;" onclick="deleteOrder('${key}')">🗑️ حذف</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function deleteOrder(key) {
+      if (!confirm('هل تريد حذف هذا الطلب؟')) return;
+      await fbDelete('service_orders/' + key);
+      loadDevOrders();
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      setTimeout(loadDevOrders, 300);
+    });
+  </script>
+</body>
+</html>

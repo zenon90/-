@@ -1,1 +1,142 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>𓄂Zenon𓆃</title>
+  <link rel="icon" type="image/jpeg" href="favicon.jpg">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#090414">
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="app.js" defer></script>
+  <style>
+    .hero-section {
+      text-align: center;
+      padding: 16px 12px 24px;
+    }
+    .hero-avatar {
+      width: 128px;
+      height: 128px;
+      border-radius: 50%;
+      border: 3px solid #9d4edd;
+      box-shadow: 0 0 24px rgba(157, 78, 221, 0.85);
+      object-fit: cover;
+      margin-bottom: 14px;
+    }
+    .hero-title {
+      font-size: 28px;
+      font-weight: bold;
+      color: #e0aaff;
+      text-shadow: 0 0 14px #9d4edd;
+      margin: 0 0 8px;
+    }
+    body.light-mode .hero-title {
+      color: #5a189a;
+      text-shadow: none;
+    }
+    .hero-sub {
+      font-size: 14px;
+      color: var(--text-muted);
+      margin: 0 auto 18px;
+      max-width: 480px;
+      line-height: 1.6;
+    }
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 14px;
+      margin-top: 10px;
+    }
+    .nav-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      text-decoration: none;
+      padding: 20px 14px !important;
+      transition: transform 0.2s, box-shadow 0.2s;
+      cursor: pointer;
+    }
+    .nav-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 0 22px rgba(199, 125, 255, 0.85) !important;
+    }
+    .nav-card-icon {
+      font-size: 32px;
+      margin-bottom: 10px;
+    }
+    .nav-card-title {
+      font-size: 16px;
+      font-weight: bold;
+      color: var(--text-main);
+    }
+  </style>
+</head>
+<body>
+  <main class="main-content">
+    <section class="hero-section">
+      <img src="hero.jpg" alt="Zenon" class="hero-avatar">
+      <h1 class="hero-title">𓄂Zenon𓆃</h1>
+      <p class="hero-sub" data-i18n="heroDesc">تطوير المواقع الإلكترونية، تطبيقات الأندرويد، وبوتات واتساب وتليجرام وديسكورد باحترافية عالية</p>
+    </section>
 
+    <div class="cards-grid" id="homeCardsGrid">
+      <a href="updates.html" class="card nav-card">
+        <div class="nav-card-icon">📢</div>
+        <div class="nav-card-title" data-i18n="updates">قناة التحديثات</div>
+      </a>
+
+      <a href="works.html" class="card nav-card">
+        <div class="nav-card-icon">🚀</div>
+        <div class="nav-card-title" data-i18n="works">أعمال المطور</div>
+      </a>
+
+      <a href="collab.html" class="card nav-card">
+        <div class="nav-card-icon">🤝</div>
+        <div class="nav-card-title" data-i18n="collab">أعمال التعاون</div>
+      </a>
+
+      <a href="services.html" class="card nav-card">
+        <div class="nav-card-icon">⚡</div>
+        <div class="nav-card-title" data-i18n="services">الخدمات</div>
+      </a>
+
+      <a href="delivered.html" class="card nav-card">
+        <div class="nav-card-icon">✅</div>
+        <div class="nav-card-title" data-i18n="delivered">خدمات تم تقديمها</div>
+      </a>
+
+      <a href="chat.html" class="card nav-card">
+        <div class="nav-card-icon">💬</div>
+        <div class="nav-card-title" data-i18n="contact">تواصل مع المطور مباشرة</div>
+      </a>
+
+      <div id="installAppCard" onclick="triggerAppDownloadOrInstall()" class="card nav-card">
+        <div class="nav-card-icon">📲</div>
+        <div class="nav-card-title" data-i18n="install">تثبيت التطبيق</div>
+      </div>
+
+      <a href="admin.html" id="adminPanelCard" class="card nav-card" style="display:none;">
+        <div class="nav-card-icon">🛡️</div>
+        <div class="nav-card-title" data-i18n="admin">لوحة التحكم</div>
+      </a>
+    </div>
+  </main>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+      if (isStandalone) {
+        const inst = document.getElementById("installAppCard");
+        if (inst) inst.style.display = "none";
+      }
+      if (typeof isDeveloper === "function" && isDeveloper()) {
+        const adm = document.getElementById("adminPanelCard");
+        if (adm) adm.style.display = "flex";
+      }
+    });
+  </script>
+</body>
+</html>

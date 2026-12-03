@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>لوحة التحكم - 𓄂Zenon𓆃</title>
+  <link rel="icon" href="favicon.jpg">
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+  <script src="app.js"></script>
+</head>
+<body>
+  <main class="container">
+    <div class="card" style="text-align:center;margin-bottom:18px;">
+      <h2 style="margin:0;color:#e0aaff;" data-i18n="admin">🛡️ لوحة تحكم المطور</h2>
+    </div>
+
+    <div class="card" style="margin-bottom:18px;">
+      <h3 style="margin-top:0;color:#c77dff;">🤖 تعليم مساعدة زينون (AI)</h3>
+      <input type="text" id="aiQuestionInput" placeholder="الكلمات المفتاحية أو السؤال (مثال: اسعار المواقع، تواصل)...">
+      <textarea id="aiAnswerInput" rows="3" placeholder="الرد الذي ستقوله مساعدة زينون..."></textarea>
+      <button id="saveAiKbBtn" style="width:100%;">حفظ في ذاكرة مساعدة زينون</button>
+      <div id="aiKbList" style="margin-top:14px;display:flex;flex-direction:column;gap:8px;"></div>
+    </div>
+
+    <div class="card" style="margin-bottom:18px;">
+      <h3 style="margin-top:0;color:#c77dff;">📲 رابط التطبيق الرسمي (APK)</h3>
+      <input type="url" id="apkUrlInput" placeholder="ضع رابط ملف APK المباشر هنا...">
+      <button id="saveApkBtn" style="width:100%;">حفظ رابط التطبيق</button>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0;color:#c77dff;">👥 إدارة الحسابات المسجلة</h3>
+      <div style="overflow-x:auto;">
+        <table style="width:100%;border-collapse:collapse;text-align:center;">
+          <thead>
+            <tr style="border-bottom:1px solid #9d4edd;color:#e0aaff;">
+              <th style="padding:10px;">اسم المستخدم</th>
+              <th style="padding:10px;">التحكم في الحساب</th>
+            </tr>
+          </thead>
+          <tbody id="usersTableBody">
+            <tr><td colspan="2" style="padding:14px;">جاري تحميل الحسابات...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", async () => {
+      const user = getCurrentUser();
+      if (!isDeveloper(user)) {
+        alert("هذه الصفحة مخصصة للمطور الأساسي فقط.");
+        location.href = "index.html";
+        return;
+      }
+
+      const currentApk = await fbGet("settings/apk_url");
+      if (currentApk) document.getElementById("apkUrlInput").value = currentApk;
+
+      document.getElementById("saveApkBtn").onclick = async () => {
+        const url = document.getElementById("apkUrlInput").value.trim();
+        await fbSet("settings/apk_url", url);
+        alert("تم حفظ رابط التطبيق بنجاح.");
+      };
+
+      async function loadAiKb() {
+        const kb = await fbGet("ai_knowledge");
+        const box = document.getElementById("aiKbList");
+        box.innerHTML = "";
+        if (!kb) return;
+        Object.entries(kb).forEach(([key, item]) => {
+          if (!item) return;
+          const row = document.createElement("div");
+          row.style.cssText = "padding:10px;border:1px solid rgba(157,78,221,0.4);border-radius:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;";
+          row.innerHTML = `
+            <div style="font-size:13px;"><strong>س:</strong> ${item.q}<br><strong>ج:</strong> ${item.a}</div>
+            <button class="btn-danger" style="padding:5px 10px !important;font-size:12px !important;" onclick="deleteAiItem('${key}')">حذف</button>
+          `;
+          box.appendChild(row);
+        });
+      }
+
+      window.deleteAiItem = async (key) => {
+        await fbDelete(`ai_knowledge/${key}`);
+        loadAiKb();
+      };
+
+      document.getElementById("saveAiKbBtn").onclick = async () => {
+        const q = document.getElementById("aiQuestionInput").value.trim();
+        const a = document.getElementById("aiAnswerInput").value.trim();
+        if (!q || !a) return alert("يرجى كتابة السؤال والإجابة.");
+        await fbPush("ai_knowledge", { q, a });
+        document.getElementById("aiQuestionInput").value = "";
+        document.getElementById("aiAnswerInput").value = "";
+        loadAiKb();
+      };
+
+      loadAiKb();
+
+      const users = await fbGet("users");
+      const tbody = document.getElementById("usersTableBody");
+      tbody.innerHTML = "";
+      if (!users) {
+        tbody.innerHTML = `<tr><td colspan="2" style="padding:14px;">لا توجد حسابات مسجلة حالياً.</td></tr>`;
+        return;
+      }
+      Object.entries(users).forEach(([uid, u]) => {
+        if (!u) return;
+        const tr = document.createElement("tr");
+        tr.style.borderBottom = "1px solid rgba(157,78,221,0.25)";
+        const uname = u.username || u.name || uid;
+        tr.innerHTML = `
+          <td style="padding:10px;">@${uname}</td>
+          <td style="padding:10px;">
+            <button style="padding:6px 12px !important;font-size:13px !important;" onclick="location.href='profile.html?id=${uid}'">التحكم في الحساب</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    });
+  </script>
+</body>
+</html>

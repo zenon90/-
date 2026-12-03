@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>أعمال التعاون - 𓄂Zenon𓆃</title>
+  <link rel="icon" type="image/jpeg" href="favicon.jpg">
+  <link rel="manifest" href="manifest.json">
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="app.js"></script>
+  <style>
+    .collab-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 16px;
+      margin-top: 16px;
+    }
+    .collab-img {
+      width: 100%;
+      height: 170px;
+      object-fit: cover;
+      border-radius: 12px;
+      border: 1px solid var(--border-neon);
+      margin-bottom: 12px;
+    }
+    .collab-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 10px 0;
+    }
+    .collab-tag {
+      background: rgba(157, 78, 221, 0.22);
+      border: 1px solid #c77dff;
+      color: #e0aaff;
+      padding: 5px 10px;
+      border-radius: 10px;
+      font-size: 12px;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .collab-tag:hover {
+      background: #7b2cbf;
+      color: #fff;
+    }
+    .partner-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .file-upload-label {
+      display: block;
+      padding: 11px 14px;
+      border: 1.5px dashed var(--border-neon);
+      border-radius: 12px;
+      text-align: center;
+      cursor: pointer;
+      margin-bottom: 10px;
+      color: #e0aaff;
+      background: rgba(60, 25, 110, 0.35);
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <div style="text-align:center;margin-bottom:18px;">
+      <h2 style="color:#e0aaff;text-shadow:0 0 10px #9d4edd;margin:0 0 6px;" data-i18n="collab">أعمال التعاون</h2>
+      <p style="color:var(--text-muted);font-size:14px;margin:0;">مشاريع وتطبيقات مشتركة بالتعاون مع مبدعين ومطورين آخرين</p>
+    </div>
+
+    <!-- بطاقة إضافة مشروع تعاون (تظهر للمطور فقط) -->
+    <section id="devAddCollabCard" class="card" style="display:none;margin-bottom:22px;">
+      <h3 style="margin-top:0;color:#e0aaff;">➕ إضافة مشروع تعاون جديد</h3>
+      <input type="text" id="collabTitle" placeholder="اسم المشروع المشترك">
+      <textarea id="collabDesc" rows="3" placeholder="وصف المشروع وفكرته..."></textarea>
+
+      <label class="file-upload-label" for="collabImgFile">
+        🖼️ اختيار صورة المشروع من الجهاز (أو اتركه لوضع رابط)
+      </label>
+      <input type="file" id="collabImgFile" accept="image/*" style="display:none;">
+      <input type="url" id="collabImgUrl" placeholder="أو ضع رابط الصورة مباشرة (اختياري)">
+
+      <label class="file-upload-label" for="collabApkFile">
+        📦 رفع ملف التطبيق APK من الجهاز (اختياري)
+      </label>
+      <input type="file" id="collabApkFile" accept=".apk,application/vnd.android.package-archive" style="display:none;">
+      <input type="url" id="collabProjectUrl" placeholder="أو رابط المشروع / الموقع / البوت">
+
+      <div style="margin:12px 0 8px;font-weight:bold;color:#e0aaff;font-size:14px;">
+        🤝 المتعاونون في المشروع (حتى 10 متعاونين):
+      </div>
+      <div id="partnersInputsContainer"></div>
+      <button type="button" id="addPartnerRowBtn" class="btn-secondary" style="width:100%;margin-bottom:12px;">
+        + إضافة متعاون آخر (الحد الأقصى 10)
+      </button>
+
+      <button type="button" id="publishCollabBtn" style="width:100%;font-weight:bold;">
+        🚀 نشر مشروع التعاون
+      </button>
+      <div id="collabStatus" style="margin-top:8px;font-size:13px;color:#c77dff;text-align:center;"></div>
+    </section>
+
+    <!-- شبكة عرض مشاريع التعاون -->
+    <section id="collabList" class="collab-grid">
+      <div class="card" style="text-align:center;grid-column:1/-1;">جاري تحميل أعمال التعاون...</div>
+    </section>
+  </main>
+
+  <script>
+    let partnerCount = 0;
+    const MAX_PARTNERS = 10;
+
+    function addPartnerInputRow() {
+      if (partnerCount >= MAX_PARTNERS) {
+        alert("الحد الأقصى هو 10 متعاونين فقط.");
+        return;
+      }
+      partnerCount++;
+      const container = document.getElementById("partnersInputsContainer");
+      const row = document.createElement("div");
+      row.className = "partner-row";
+      row.innerHTML = `
+        <input type="text" class="partner-name" placeholder="اسم المتعاون ${partnerCount}" style="margin-bottom:4px !important;">
+        <input type="url" class="partner-url" placeholder="رابط حساب المتعاون ${partnerCount}" style="margin-bottom:4px !important;">
+      `;
+      container.appendChild(row);
+    }
+
+    function readFileAsCompressedImage(file) {
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement("canvas");
+            const maxW = 720;
+            const scale = Math.min(1, maxW / img.width);
+            canvas.width = img.width * scale;
+            canvas.height = img.height * scale;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL("image/jpeg", 0.78));
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function readFileAsBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function loadCollabs() {
+      const listEl = document.getElementById("collabList");
+      const data = await fbGet("collaborations");
+      const user = getCurrentUser();
+      const devMode = isDeveloper(user);
+
+      if (!data) {
+        listEl.innerHTML = `<div class="card" style="text-align:center;grid-column:1/-1;">لا توجد أعمال تعاون مضافة حالياً.</div>`;
+        return;
+      }
+
+      const entries = Object.entries(data).reverse();
+      listEl.innerHTML = entries.map(([id, item]) => {
+        const partners = Array.isArray(item.partners) ? item.partners : [];
+        const partnersHtml = partners.length ? `
+          <div class="collab-tags">
+            ${partners.map(p => `<a href="${p.url || '#'}" target="_blank" class="collab-tag">🤝 ${p.name}</a>`).join("")}
+          </div>
+        ` : "";
+
+        const actionBtn = item.apkData
+          ? `<a href="${item.apkData}" download="${(item.title || 'App')}.apk" class="btn" style="display:block;text-align:center;text-decoration:none;margin-top:10px;">📲 تحميل التطبيق APK</a>`
+          : (item.projectUrl ? `<a href="${item.projectUrl}" target="_blank" class="btn" style="display:block;text-align:center;text-decoration:none;margin-top:10px;">🔗 فتح المشروع</a>` : "");
+
+        const delBtn = devMode
+          ? `<button class="btn-danger" onclick="deleteCollab('${id}')" style="width:100%;margin-top:8px;">🗑️ حذف المشروع</button>`
+          : "";
+
+        return `
+          <article class="card">
+            ${item.image ? `<img src="${item.image}" alt="${item.title}" class="collab-img">` : ""}
+            <h3 style="margin:0 0 8px;color:#e0aaff;">${item.title || "مشروع تعاون"}</h3>
+            <p style="font-size:14px;line-height:1.6;color:var(--text-muted);margin:0 0 10px;">${item.desc || ""}</p>
+            ${partnersHtml}
+            ${actionBtn}
+            ${delBtn}
+          </article>
+        `;
+      }).join("");
+    }
+
+    async function deleteCollab(id) {
+      if (!confirm("هل تريد حذف مشروع التعاون هذا؟")) return;
+      await fbDelete(`collaborations/${id}`);
+      loadCollabs();
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      const user = getCurrentUser();
+      if (isDeveloper(user)) {
+        document.getElementById("devAddCollabCard").style.display = "block";
+        addPartnerInputRow();
+      }
+
+      document.getElementById("addPartnerRowBtn").onclick = addPartnerInputRow;
+
+      document.getElementById("collabImgFile").onchange = (e) => {
+        if (e.target.files[0]) {
+          document.querySelector('label[for="collabImgFile"]').textContent = "✅ تم اختيار الصورة: " + e.target.files[0].name;
+        }
+      };
+
+      document.getElementById("collabApkFile").onchange = (e) => {
+        if (e.target.files[0]) {
+          document.querySelector('label[for="collabApkFile"]').textContent = "✅ تم اختيار الملف: " + e.target.files[0].name;
+        }
+      };
+
+      document.getElementById("publishCollabBtn").onclick = async () => {
+        const title = document.getElementById("collabTitle").value.trim();
+        const desc = document.getElementById("collabDesc").value.trim();
+        const imgUrlInput = document.getElementById("collabImgUrl").value.trim();
+        const projectUrl = document.getElementById("collabProjectUrl").value.trim();
+        const imgFile = document.getElementById("collabImgFile").files[0];
+        const apkFile = document.getElementById("collabApkFile").files[0];
+        const statusEl = document.getElementById("collabStatus");
+
+        if (!title || !desc) {
+          alert("يرجى إدخال اسم المشروع والوصف.");
+          return;
+        }
+
+        statusEl.textContent = "⏳ جاري رفع البيانات وحفظ مشروع التعاون...";
+
+        let finalImage = imgUrlInput;
+        if (imgFile) {
+          finalImage = await readFileAsCompressedImage(imgFile);
+        }
+
+        let apkData = "";
+        if (apkFile) {
+          apkData = await readFileAsBase64(apkFile);
+        }
+
+        const partners = [];
+        const names = document.querySelectorAll(".partner-name");
+        const urls = document.querySelectorAll(".partner-url");
+        names.forEach((nEl, idx) => {
+          const n = nEl.value.trim();
+          const u = urls[idx] ? urls[idx].value.trim() : "";
+          if (n) partners.push({ name: n, url: u || "#" });
+        });
+
+        await fbPush("collaborations", {
+          title,
+          desc,
+          image: finalImage,
+          projectUrl,
+          apkData,
+          partners,
+          createdAt: Date.now()
+        });
+
+        statusEl.textContent = "✅ تم نشر مشروع التعاون بنجاح!";
+        document.getElementById("collabTitle").value = "";
+        document.getElementById("collabDesc").value = "";
+        document.getElementById("collabImgUrl").value = "";
+        document.getElementById("collabProjectUrl").value = "";
+        document.getElementById("collabImgFile").value = "";
+        document.getElementById("collabApkFile").value = "";
+        document.getElementById("partnersInputsContainer").innerHTML = "";
+        partnerCount = 0;
+        addPartnerInputRow();
+        loadCollabs();
+      };
+
+      loadCollabs();
+    });
+  </script>
+</body>
+</html>

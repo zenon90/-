@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>قناة التحديثات - 𓄂Zenon𓆃</title>
+  <link rel="icon" type="image/jpeg" href="favicon.jpg">
+  <link rel="manifest" href="manifest.json">
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+  <script src="app.js?v=35"></script>
+  <style>
+    .post-composer { display: none; margin-bottom: 24px; }
+    .composer-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 12px; }
+    .attach-btn { display: inline-flex; align-items: center; gap: 6px; padding: 10px 14px; border-radius: 12px; border: 1px solid rgba(157, 78, 221, 0.5); background: rgba(157, 78, 221, 0.14); color: var(--text-main); cursor: pointer; font-weight: bold; }
+    .btn-builder-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; margin-top: 8px; align-items: center; }
+    .post-card { margin-bottom: 20px; text-align: start; }
+    .post-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; border-bottom: 1px solid rgba(157, 78, 221, 0.22); padding-bottom: 10px; }
+    .post-author { display: flex; align-items: center; gap: 10px; }
+    .post-author img { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; border: 2px solid #9d4edd; }
+    .role-badge { font-size: 0.78rem; padding: 3px 10px; border-radius: 999px; background: rgba(157, 78, 221, 0.25); border: 1px solid #9d4edd; color: #e0aaff; }
+    body.light-mode .role-badge { color: #5a189a; }
+    .post-media { width: 100%; max-height: 420px; object-fit: contain; border-radius: 14px; margin-top: 12px; border: 1px solid rgba(157, 78, 221, 0.35); background: #000; }
+    .post-links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+    .post-links a { flex: 1 1 140px; text-align: center; text-decoration: none; padding: 10px 14px; border-radius: 12px; background: linear-gradient(135deg, #7b2cbf, #9d4edd); color: #fff; font-weight: bold; }
+    .reactions-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 14px; padding-top: 10px; border-top: 1px solid rgba(157, 78, 221, 0.2); }
+    .react-chip { display: inline-flex; align-items: center; gap: 5px; padding: 5px 11px; border-radius: 999px; border: 1px solid rgba(157, 78, 221, 0.45); background: rgba(157, 78, 221, 0.12); color: var(--text-main); cursor: pointer; font-size: 0.92rem; }
+    .react-chip.active { background: rgba(157, 78, 221, 0.38); border-color: #c77dff; }
+    .emoji-input-wrap { display: inline-flex; align-items: center; gap: 4px; }
+    .emoji-picker-input { width: 46px; padding: 5px; text-align: center; border-radius: 999px; border: 1px solid rgba(157, 78, 221, 0.5); background: rgba(20, 10, 42, 0.8); color: #fff; font-size: 1rem; }
+    .comments-section { margin-top: 14px; background: rgba(157, 78, 221, 0.06); border-radius: 14px; padding: 12px; }
+    .comment-item { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; padding: 8px 0; border-bottom: 1px solid rgba(157, 78, 221, 0.15); }
+    .comment-item:last-child { border-bottom: none; }
+    .comment-form { display: flex; gap: 8px; margin-top: 10px; }
+    .danger-mini { padding: 5px 10px; border-radius: 8px; border: 1px solid #ff4d6d; background: rgba(255, 77, 109, 0.15); color: #ff758f; cursor: pointer; font-size: 0.82rem; }
+  </style>
+</head>
+<body>
+  <main class="main-content" style="max-width: 780px; margin: 0 auto; padding: 88px 16px 40px;">
+    <div style="text-align:center; margin-bottom: 20px;">
+      <h1 class="neon-title" style="font-size: 1.8rem; margin-bottom: 6px;">قناة التحديثات</h1>
+      <p style="opacity: 0.82;">آخر الأخبار والتحديثات الرسمية من المطور والمشرفين</p>
+    </div>
+
+    <!-- صندوق النشر للمطور والمشرفين فقط -->
+    <section id="composerCard" class="neon-card post-composer">
+      <h3 style="margin-top:0; margin-bottom:12px;">نشر تحديث جديد</h3>
+      <textarea id="postText" class="neon-input" rows="4" placeholder="اكتب نص التحديث هنا..."></textarea>
+
+      <div id="mediaPreviewBox" style="display:none; margin-top:10px; position:relative;">
+        <div id="mediaPreviewContent"></div>
+        <button type="button" class="danger-mini" style="margin-top:6px;" onclick="clearSelectedMedia()">إزالة المرفق</button>
+      </div>
+
+      <div id="buttonsBuilder" style="margin-top:10px;"></div>
+
+      <div class="composer-tools">
+        <label class="attach-btn" title="إرفاق صورة أو فيديو">
+          <span>📎 صورة / فيديو (حتى 5 دقائق)</span>
+          <input type="file" id="mediaFileInput" accept="image/*,video/*" style="display:none;" onchange="handleMediaSelect(event)">
+        </label>
+        <button type="button" class="attach-btn" onclick="addLinkButtonField()">📎 إضافة زر رابط (حتى 3)</button>
+        <button type="button" id="publishBtn" class="neon-btn" style="margin-inline-start:auto; min-width:130px;" onclick="publishUpdate()">نشر التحديث</button>
+      </div>
+    </section>
+
+    <div id="postsList">
+      <div class="neon-card" style="text-align:center; opacity:0.8;">جاري تحميل التحديثات...</div>
+    </div>
+  </main>
+
+  <script>
+    let selectedMediaData = null;
+    let selectedMediaType = null;
+    let customButtonsCount = 0;
+
+    function canUserPost(user) {
+      if (!user) return false;
+      return isDeveloper(user) || user.role === 'admin' || user.isAdmin === true;
+    }
+
+    function initUpdatesPage() {
+      const user = getCurrentUser();
+      if (canUserPost(user)) {
+        document.getElementById('composerCard').style.display = 'block';
+      }
+      loadPosts();
+    }
+
+    function addLinkButtonField() {
+      if (customButtonsCount >= 3) {
+        alert('الحد الأقصى هو 3 أزرار لكل منشور.');
+        return;
+      }
+      customButtonsCount++;
+      const container = document.getElementById('buttonsBuilder');
+      const row = document.createElement('div');
+      row.className = 'btn-builder-row';
+      row.innerHTML = `
+        <input type="text" class="neon-input btn-label-inp" placeholder="اسم الزر (مثلاً: تحميل)">
+        <input type="url" class="neon-input btn-url-inp" placeholder="الرابط https://...">
+        <button type="button" class="danger-mini" onclick="this.parentElement.remove(); customButtonsCount--;">✕</button>
+      `;
+      container.appendChild(row);
+    }
+
+    function clearSelectedMedia() {
+      selectedMediaData = null;
+      selectedMediaType = null;
+      document.getElementById('mediaFileInput').value = '';
+      document.getElementById('mediaPreviewBox').style.display = 'none';
+      document.getElementById('mediaPreviewContent').innerHTML = '';
+    }
+
+    function handleMediaSelect(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const previewBox = document.getElementById('mediaPreviewBox');
+      const previewContent = document.getElementById('mediaPreviewContent');
+
+      if (file.type.startsWith('image/')) {
+        const reader = new FileReader();
+        reader.onload = function(ev) {
+          const img = new Image();
+          img.onload = function() {
+            const canvas = document.createElement('canvas');
+            const maxW = 900;
+            let w = img.width, h = img.height;
+            if (w > maxW) { h = Math.round(h * (maxW / w)); w = maxW; }
+            canvas.width = w; canvas.height = h;
+            canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+            selectedMediaData = canvas.toDataURL('image/jpeg', 0.78);
+            selectedMediaType = 'image';
+            previewContent.innerHTML = `<img src="${selectedMediaData}" class="post-media">`;
+            previewBox.style.display = 'block';
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      } else if (file.type.startsWith('video/')) {
+        const url = URL.createObjectURL(file);
+        const tempVid = document.createElement('video');
+        tempVid.preload = 'metadata';
+        tempVid.onloadedmetadata = function() {
+          if (tempVid.duration > 300) {
+            alert('مدة الفيديو يجب ألا تتجاوز 5 دقائق.');
+            clearSelectedMedia();
+            return;
+          }
+          if (file.size > 14 * 1024 * 1024) {
+            alert('حجم الفيديو كبير جداً، يرجى اختيار فيديو بحجم أقل من 14 ميجابايت.');
+            clearSelectedMedia();
+            return;
+          }
+          const reader = new FileReader();
+          reader.onload = function(ev) {
+            selectedMediaData = ev.target.result;
+            selectedMediaType = 'video';
+            previewContent.innerHTML = `<video src="${selectedMediaData}" controls class="post-media"></video>`;
+            previewBox.style.display = 'block';
+          };
+          reader.readAsDataURL(file);
+        };
+        tempVid.src = url;
+      }
+    }
+
+    async function publishUpdate() {
+      const user = getCurrentUser();
+      if (!canUserPost(user)) return alert('النشر متاح للمطور والمشرفين فقط.');
+      const text = document.getElementById('postText').value.trim();
+      const labels = document.querySelectorAll('.btn-label-inp');
+      const urls = document.querySelectorAll('.btn-url-inp');
+      const buttons = [];
+      for (let i = 0; i < labels.length; i++) {
+        const l = labels[i].value.trim();
+        const u = urls[i].value.trim();
+        if (l && u) buttons.push({ label: l, url: u });
+      }
+      if (!text && !selectedMediaData && buttons.length === 0) {
+        return alert('يرجى كتابة نص أو إرفاق وسائط أو زر رابط.');
+      }
+
+      const btn = document.getElementById('publishBtn');
+      btn.disabled = true;
+      btn.textContent = 'جاري النشر...';
+
+      try {
+        const postId = 'post_' + Date.now();
+        const roleTag = isDeveloper(user) ? (user.devBadge || 'المطور') : (user.adminBadge || 'مشرف');
+        const payload = {
+          id: postId,
+          authorId: user.uid || user.id || 'dev',
+          authorName: user.name || 'Zenon',
+          authorPhoto: user.photo || 'hero.jpg',
+          authorTag: roleTag,
+          isDevAuthor: isDeveloper(user),
+          text: text,
+          mediaData: selectedMediaData || '',
+          mediaType: selectedMediaType || '',
+          buttons: buttons,
+          timestamp: Date.now(),
+          reactions: {},
+          comments: {}
+        };
+        await fbSet('updates/' + postId, payload);
+        document.getElementById('postText').value = '';
+        document.getElementById('buttonsBuilder').innerHTML = '';
+        customButtonsCount = 0;
+        clearSelectedMedia();
+        await loadPosts();
+      } catch (err) {
+        alert('حدث خطأ أثناء النشر: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'نشر التحديث';
+      }
+    }
+
+    async function loadPosts() {
+      const listEl = document.getElementById('postsList');
+      try {
+        const data = await fbGet('updates');
+        if (!data) {
+          listEl.innerHTML = '<div class="neon-card" style="text-align:center; opacity:0.8;">لا توجد تحديثات منشورة حالياً.</div>';
+          return;
+        }
+        const posts = Object.values(data).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+        const user = getCurrentUser();
+        const dev = isDeveloper(user);
+        const mod = canUserPost(user);
+
+        listEl.innerHTML = posts.map(post => {
+          const canDeletePost = dev || (mod && post.authorId === (user?.uid || user?.id));
+          const mediaHtml = post.mediaData
+            ? (post.mediaType === 'video'
+              ? `<video src="${post.mediaData}" controls class="post-media"></video>`
+              : `<img src="${post.mediaData}" class="post-media" alt="media">`)
+            : '';
+
+          const btnsHtml = Array.isArray(post.buttons) && post.buttons.length
+            ? `<div class="post-links">${post.buttons.map(b => `<a href="${escapeHtml(b.url)}" target="_blank" rel="noopener">${escapeHtml(b.label)}</a>`).join('')}</div>`
+            : '';
+
+          const reactionsObj = post.reactions || {};
+          const uid = user ? (user.uid || user.id || user.phone) : null;
+          const reactChips = Object.entries(reactionsObj).map(([emoji, usersMap]) => {
+            const count = usersMap ? Object.keys(usersMap).length : 0;
+            if (!count) return '';
+            const active = uid && usersMap[uid] ? 'active' : '';
+            return `<button type="button" class="react-chip ${active}" onclick="toggleReaction('${post.id}', '${emoji}')">${emoji} <span>${count}</span></button>`;
+          }).join('');
+
+          const commentsObj = post.comments || {};
+          const commentsList = Object.entries(commentsObj).map(([cid, c]) => {
+            const canDelComment = dev || mod || (uid && c.userId === uid);
+            return `
+              <div class="comment-item">
+                <div>
+                  <strong style="color:#c77dff; font-size:0.9rem;">${escapeHtml(c.userName || 'عضو')}</strong>
+                  <div style="font-size:0.92rem; margin-top:2px;">${escapeHtml(c.text)}</div>
+                </div>
+                ${canDelComment ? `<button type="button" class="danger-mini" onclick="deleteComment('${post.id}', '${cid}')">حذف</button>` : ''}
+              </div>
+            `;
+          }).join('');
+
+          return `
+            <article class="neon-card post-card">
+              <div class="post-header">
+                <div class="post-author">
+                  <img src="${post.authorPhoto || 'hero.jpg'}" alt="avatar">
+                  <div>
+                    <div style="font-weight:bold;">${escapeHtml(post.authorName || 'Zenon')}</div>
+                    <span class="role-badge">${escapeHtml(post.authorTag || 'المطور')}</span>
+                  </div>
+                </div>
+                ${canDeletePost ? `<button type="button" class="danger-mini" onclick="deletePost('${post.id}')">حذف المنشور</button>` : ''}
+              </div>
+
+              ${post.text ? `<div style="white-space:pre-wrap; line-height:1.65;">${escapeHtml(post.text)}</div>` : ''}
+              ${mediaHtml}
+              ${btnsHtml}
+
+              <div class="reactions-bar">
+                ${reactChips}
+                <div class="emoji-input-wrap">
+                  <input type="text" class="emoji-picker-input" maxlength="4" placeholder="➕" title="أضف تفاعل إيموجي من لوحة المفاتيح" oninput="handleCustomEmojiInput(this, '${post.id}')">
+                </div>
+              </div>
+
+              <div class="comments-section">
+                <div style="font-size:0.88rem; font-weight:bold; margin-bottom:6px; opacity:0.85;">التعليقات</div>
+                <div>${commentsList || '<div style="font-size:0.85rem; opacity:0.65;">لا توجد تعليقات بعد.</div>'}</div>
+                ${user ? `
+                  <div class="comment-form">
+                    <input type="text" id="cInp_${post.id}" class="neon-input" placeholder="اكتب تعليقك هنا...">
+                    <button type="button" class="neon-btn" style="padding:10px 16px;" onclick="addComment('${post.id}')">إرسال</button>
+                  </div>
+                ` : '<div style="font-size:0.85rem; margin-top:8px; opacity:0.75;">سجّل الدخول للتفاعل وكتابة التعليقات.</div>'}
+              </div>
+            </article>
+          `;
+        }).join('');
+        if (typeof translateDynamicContent === 'function') translateDynamicContent();
+      } catch (err) {
+        listEl.innerHTML = '<div class="neon-card" style="text-align:center; color:#ff758f;">تعذر تحميل التحديثات.</div>';
+      }
+    }
+
+    async function toggleReaction(postId, emoji) {
+      const user = getCurrentUser();
+      if (!user) return alert('يرجى تسجيل الدخول أولاً للتفاعل.');
+      const uid = user.uid || user.id || user.phone;
+      const path = `updates/${postId}/reactions/${encodeURIComponent(emoji)}/${uid}`;
+      const existing = await fbGet(path);
+      if (existing) {
+        await fbDelete(path);
+      } else {
+        await fbSet(path, true);
+      }
+      loadPosts();
+    }
+
+    function handleCustomEmojiInput(inputEl, postId) {
+      const val = inputEl.value.trim();
+      if (!val) return;
+      const firstEmoji = Array.from(val)[0];
+      inputEl.value = '';
+      if (firstEmoji) toggleReaction(postId, firstEmoji);
+    }
+
+    async function addComment(postId) {
+      const user = getCurrentUser();
+      if (!user) return alert('يرجى تسجيل الدخول أولاً.');
+      const inp = document.getElementById('cInp_' + postId);
+      const text = inp.value.trim();
+      if (!text) return;
+      const cid = 'c_' + Date.now();
+      await fbSet(`updates/${postId}/comments/${cid}`, {
+        userId: user.uid || user.id || user.phone,
+        userName: user.name || 'عضو',
+        text: text,
+        timestamp: Date.now()
+      });
+      inp.value = '';
+      loadPosts();
+    }
+
+    async function deleteComment(postId, cid) {
+      if (!confirm('حذف هذا التعليق؟')) return;
+      await fbDelete(`updates/${postId}/comments/${cid}`);
+      loadPosts();
+    }
+
+    async function deletePost(postId) {
+      if (!confirm('هل أنت متأكد من حذف هذا التحديث؟')) return;
+      await fbDelete('updates/' + postId);
+      loadPosts();
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    window.addEventListener('DOMContentLoaded', initUpdatesPage);
+  </script>
+</body>
+</html>

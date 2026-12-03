@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>𓄂Zenon𓆃 - تواصل مع المطور مباشرة</title>
+  <link rel="icon" type="image/jpeg" href="favicon.jpg">
+  <link rel="manifest" href="manifest.json">
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="app.js" defer></script>
+  <style>
+    .chat-wrapper {
+      display: flex;
+      flex-direction: column;
+      height: calc(100vh - 190px);
+      min-height: 430px;
+    }
+    .dev-users-bar {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 10px;
+      margin-bottom: 10px;
+      border-bottom: 1px solid rgba(157, 78, 221, 0.35);
+    }
+    .dev-user-pill {
+      white-space: nowrap;
+      padding: 7px 14px !important;
+      font-size: 13px !important;
+      border-radius: 20px !important;
+    }
+    .dev-user-pill.active {
+      background: linear-gradient(135deg, #9d4edd, #e0aaff) !important;
+      color: #10002b !important;
+      font-weight: bold;
+    }
+    .messages-area {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 10px 4px;
+    }
+    .msg-bubble {
+      max-width: 80%;
+      padding: 10px 14px;
+      border-radius: 14px;
+      font-size: 14px;
+      line-height: 1.55;
+      word-wrap: break-word;
+    }
+    .msg-mine {
+      align-self: flex-start;
+      background: linear-gradient(135deg, #5a189a, #7b2cbf);
+      color: #fff;
+      border: 1px solid #c77dff;
+    }
+    .msg-other {
+      align-self: flex-end;
+      background: rgba(35, 16, 68, 0.9);
+      border: 1px solid var(--border-neon);
+      color: var(--text-main);
+    }
+    body.light-mode .msg-other {
+      background: #efe6fc;
+      color: #1b0a33;
+    }
+    .msg-time {
+      display: block;
+      font-size: 10px;
+      opacity: 0.75;
+      margin-top: 4px;
+    }
+    .chat-input-row {
+      display: flex;
+      gap: 8px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(157, 78, 221, 0.35);
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <div class="card chat-wrapper">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h2 style="margin:0;font-size:18px;color:#e0aaff;" data-i18n="contact">تواصل مع المطور مباشرة</h2>
+        <span id="chatTargetLabel" style="font-size:12px;color:var(--text-muted);">𓄂Zenon𓆃</span>
+      </div>
+
+      <div id="devUsersBar" class="dev-users-bar" style="display:none;"></div>
+
+      <div id="messagesArea" class="messages-area">
+        <div style="text-align:center;color:var(--text-muted);margin:auto;">جاري تحميل المحادثة...</div>
+      </div>
+
+      <div class="chat-input-row">
+        <input type="text" id="chatInput" style="margin:0 !important;" placeholder="اكتب رسالتك هنا...">
+        <button id="sendChatBtn" data-i18n="send">إرسال</button>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    let activeRoomId = "";
+    let currentUserObj = null;
+
+    function getVisitorRoomId() {
+      let vid = localStorage.getItem("zenon_visitor_chat_id");
+      if (!vid) {
+        vid = "visitor_" + Date.now() + "_" + Math.floor(Math.random() * 1000);
+        localStorage.setItem("zenon_visitor_chat_id", vid);
+      }
+      return vid;
+    }
+
+    async function loadDevRooms(selectedUid) {
+      const bar = document.getElementById("devUsersBar");
+      bar.style.display = "flex";
+      const chats = (await fbGet("chats")) || {};
+      const users = (await fbGet("users")) || {};
+      const roomIds = Object.keys(chats);
+      if (selectedUid && !roomIds.includes(selectedUid)) {
+        roomIds.unshift(selectedUid);
+      }
+      if (!roomIds.length) {
+        bar.innerHTML = `<span style="font-size:13px;color:var(--text-muted);">لا توجد محادثات واردة بعد.</span>`;
+        return;
+      }
+      if (!activeRoomId) activeRoomId = selectedUid || roomIds[0];
+
+      bar.innerHTML = "";
+      roomIds.forEach(rid => {
+        const uInfo = users[rid] || (chats[rid] && chats[rid].meta) || {};
+        const label = uInfo.name || uInfo.username || rid;
+        const btn = document.createElement("button");
+        btn.className = "dev-user-pill" + (rid === activeRoomId ? " active" : "");
+        btn.textContent = label;
+        btn.onclick = () => {
+          activeRoomId = rid;
+          document.getElementById("chatTargetLabel").textContent = label;
+          loadDevRooms(rid);
+          renderMessages();
+        };
+        bar.appendChild(btn);
+      });
+      const activeUser = users[activeRoomId] || (chats[activeRoomId] && chats[activeRoomId].meta) || {};
+      document.getElementById("chatTargetLabel").textContent = activeUser.name || activeUser.username || activeRoomId;
+    }
+
+    async function renderMessages() {
+      if (!activeRoomId) return;
+      const area = document.getElementById("messagesArea");
+      const data = await fbGet(`chats/${activeRoomId}/messages`);
+      if (!data) {
+        area.innerHTML = `<div style="text-align:center;color:var(--text-muted);margin:auto;">ابدأ المحادثة الآن مع المطور 𓄂Zenon𓆃</div>`;
+        return;
+      }
+      const msgs = Object.values(data).sort((a, b) => (a.ts || 0) - (b.ts || 0));
+      const amDev = isDeveloper(currentUserObj);
+      area.innerHTML = "";
+      msgs.forEach(m => {
+        const isMine = amDev ? (m.sender === "developer") : (m.sender !== "developer");
+        const div = document.createElement("div");
+        div.className = "msg-bubble " + (isMine ? "msg-mine" : "msg-other");
+        const timeStr = m.ts ? new Date(m.ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
+        div.innerHTML = `
+          <div>${escapeHtml(m.text || "")}</div>
+          <span class="msg-time">${escapeHtml(m.senderName || "")} • ${timeStr}</span>
+        `;
+        area.appendChild(div);
+      });
+      area.scrollTop = area.scrollHeight;
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, s => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[s]));
+    }
+
+    async function sendMessage() {
+      const inp = document.getElementById("chatInput");
+      const text = inp.value.trim();
+      if (!text || !activeRoomId) return;
+      inp.value = "";
+
+      const amDev = isDeveloper(currentUserObj);
+      const senderName = amDev ? "𓄂Zenon𓆃" : ((currentUserObj && (currentUserObj.name || currentUserObj.username)) || "زائر");
+
+      if (!amDev) {
+        await fbUpdate(`chats/${activeRoomId}/meta`, {
+          name: senderName,
+          uid: activeRoomId,
+          updatedAt: Date.now()
+        });
+      }
+
+      await fbPush(`chats/${activeRoomId}/messages`, {
+        text,
+        sender: amDev ? "developer" : "user",
+        senderName,
+        ts: Date.now()
+      });
+
+      await renderMessages();
+    }
+
+    document.addEventListener("DOMContentLoaded", async () => {
+      currentUserObj = getCurrentUser();
+      const params = new URLSearchParams(location.search);
+      const targetUid = params.get("uid");
+
+      if (isDeveloper(currentUserObj)) {
+        activeRoomId = targetUid || "";
+        await loadDevRooms(targetUid);
+      } else {
+        activeRoomId = (currentUserObj && currentUserObj.id) ? currentUserObj.id : getVisitorRoomId();
+      }
+
+      await renderMessages();
+      setInterval(renderMessages, 4000);
+
+      document.getElementById("sendChatBtn").onclick = sendMessage;
+      document.getElementById("chatInput").onkeydown = (e) => {
+        if (e.key === "Enter") sendMessage();
+      };
+    });
+  </script>
+</body>
+</html>
